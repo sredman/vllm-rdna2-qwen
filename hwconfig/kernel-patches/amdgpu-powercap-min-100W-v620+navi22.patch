@@ -17,8 +17,8 @@
 + * around a given ASIC.
 + */
 +static const struct pci_device_id sienna_cichlid_min_powercap_overrides[] = {
-+	/* Radeon PRO V620 reference board (default 250 W) */
-+	{ PCI_DEVICE_SUB(0x1002, 0x73a1, 0x1002, 0x0e34),
++	/* Radeon PRO V620 / Radeon PRO W6800, any board (default 250 W) */
++	{ PCI_DEVICE_SUB(0x1002, 0x73a1, PCI_ANY_ID, PCI_ANY_ID),
 +	  .driver_data = 100 },
 +	/* Navi 22: RX 6700 / 6700 XT / 6750 XT, any board (default 186 W) */
 +	{ PCI_DEVICE_SUB(0x1002, 0x73df, PCI_ANY_ID, PCI_ANY_ID),

@@ -33,7 +33,7 @@ adds a small table of PCI-ID matches and lowers the minimum for matching devices
 
 | Match | New floor |
 |---|---|
-| `1002:73a1`, subsystem `1002:0e34`: Radeon PRO V620 reference board | 100 W |
+| `1002:73a1`, any subsystem: Radeon PRO V620 / Radeon PRO W6800 (shared Navi 21 XT device ID) | 100 W |
 | `1002:73df`, any subsystem: Navi 22 (RX 6700 / 6700 XT / 6750 XT) | 100 W |
 
 The kernel logs `powerfix: allowing PPT limit down to 100 W on <device>` for each matched card. The maximum
