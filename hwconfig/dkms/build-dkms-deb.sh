@@ -164,6 +164,16 @@ for i in "${!SRCS[@]}"; do
 	mkdir -p "$pkgdir/drivers/gpu"
 	cp -a "$src/drivers/gpu/drm" "$pkgdir/drivers/gpu/drm"
 
+	# The amd subtree builds its include list from
+	#   FULL_AMD_PATH=$(srctree)/$(src)/..
+	# where $(srctree) means the *kernel* tree — wrong for an M= (external)
+	# build. Anchor it at the external module tree instead.
+	mapfile -t kbuild_mkfiles < <(grep -rlF '$(srctree)/$(src)' "$pkgdir/drivers/gpu/drm/amd")
+	if [ ${#kbuild_mkfiles[@]} -gt 0 ]; then
+		sed -i 's|$(srctree)/$(src)|$(KBUILD_EXTMOD)|g' "${kbuild_mkfiles[@]}"
+		echo "   re-anchored \$(srctree)/\$(src) in ${#kbuild_mkfiles[@]} file(s)"
+	fi
+
 	# amdgpu_trace.h resolves TRACE_INCLUDE_PATH physically; give ../../
 	# somewhere sane to land in (see hwconfig/kernel-patches/README.md).
 	mkdir -p "$pkgdir/a/b/drivers/gpu/drm"

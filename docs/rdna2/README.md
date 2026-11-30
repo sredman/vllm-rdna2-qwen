@@ -18,7 +18,8 @@ boot.
 > **Shortcut:** all of §1–§4 below is prebuilt as a container image —
 > `ghcr.io/leapdragon/vllm-rdna2-qwen` ([containers/README.md](../../containers/README.md)). You still
 > need the hardware in §1, the kernel line, and the two downloads in §5; the image replaces the ROCm,
-> PyTorch and vLLM builds.
+> PyTorch and vLLM builds. For a shorter menu (container quickstart on any gfx1030 box, small-model
+> smoke test, host-build summary): [`INSTALL-GFX1030.md`](INSTALL-GFX1030.md).
 
 ## 1. What you need
 
