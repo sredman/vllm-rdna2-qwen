@@ -103,6 +103,13 @@ while [ $# -gt 0 ]; do
 done
 
 [ ${#SRCS[@]} -gt 0 ] || usage
+# Patch paths are used from inside the source trees below; resolve them now.
+case "$PATCH_FILE" in /*) ;; *) PATCH_FILE="$PWD/$PATCH_FILE" ;; esac
+for i in ${!EXTRA_PATCHES[@]}; do
+	case "${EXTRA_PATCHES[$i]}" in
+	/*) ;; *) EXTRA_PATCHES[$i]="$PWD/${EXTRA_PATCHES[$i]}" ;;
+	esac
+done
 [ -f "$PATCH_FILE" ] || die "patch not found: $PATCH_FILE"
 for p in ${EXTRA_PATCHES[@]+"${EXTRA_PATCHES[@]}"}; do
 	[ -f "$p" ] || die "extra patch not found: $p"
