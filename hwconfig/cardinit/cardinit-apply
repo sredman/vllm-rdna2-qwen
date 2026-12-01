@@ -73,8 +73,9 @@ for dev in /sys/bus/pci/devices/*; do
   line="$bdf $kind ($id): cap ${now} W, perf level $(cat "$dev/power_dpm_force_performance_level")"
   [ -z "$cap" ] || [ "$now" = "$cap" ] || { line="$line [cap NOT $cap W]"; rc=1; }
   if [ "$kind" = V620 ]; then
-    smax=$(grep -A2 '^OD_SCLK' "$dev/pp_od_clk_voltage" | tail -1 | awk '{print $2}' | tr -dc '0-9')
-    voff=$(grep -A1 '^OD_VDDGFX_OFFSET' "$dev/pp_od_clk_voltage" | tail -1 | tr -dc '0-9-')
+    # -a: the sysfs buffer is NUL-padded, which grep would otherwise treat as binary
+    smax=$(grep -a -A2 '^OD_SCLK' "$dev/pp_od_clk_voltage" | tail -1 | awk '{print $2}' | tr -dc '0-9')
+    voff=$(grep -a -A1 '^OD_VDDGFX_OFFSET' "$dev/pp_od_clk_voltage" | tail -1 | tr -dc '0-9-')
     line="$line, sclk max ${smax} MHz, voltage offset ${voff} mV"
     [ -z "$V620_SCLK" ] || [ "$smax" = "$V620_SCLK" ] || { line="$line [sclk NOT $V620_SCLK]"; rc=1; }
     [ -z "$V620_VOFF" ] || [ "$voff" = "$V620_VOFF" ] || { line="$line [offset NOT $V620_VOFF]"; rc=1; }
