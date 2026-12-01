@@ -38,6 +38,7 @@ PATCH_FILE="$SCRIPT_DIR/../kernel-patches/amdgpu-powercap-min-100W-v620+navi22.p
 EXTRA_PATCHES=()
 OUTDIR='.'
 MAINTAINER='local admin <root@localhost>'
+DEB_DEPENDS='dkms (>= 2.1), make, gcc, linux-headers-generic, linux-modules-extra-generic'
 SRCS=(); LABELS=(); ABIS=()
 
 die() { echo "error: $*" >&2; exit 1; }
@@ -58,6 +59,9 @@ Usage: $0 -s <kernel-src> [-l <label>] [-a <abi>] ... [options]
   -v, --version VER      Package version (default: 1.0~<YYYYMMDD>).
   -o, --outdir DIR       Output directory (default: .).
   -m, --maintainer STR   Maintainer for the control file.
+  -d, --depends STR      Extra Depends entries (comma separated). Use for
+                         HWE targets, e.g.
+                         'linux-headers-generic-hwe-24.04,linux-modules-extra-generic-hwe-24.04'.
   -h, --help             This help.
 
 Example (one deb covering 24.04 HWE and 26.04 GA):
@@ -90,6 +94,9 @@ while [ $# -gt 0 ]; do
 			[ $# -ge 2 ] || usage; OUTDIR="$2"; shift 2 ;;
 		-m|--maintainer)
 			[ $# -ge 2 ] || usage; MAINTAINER="$2"; shift 2 ;;
+		-d|--depends)
+			[ $# -ge 2 ] || usage
+			DEB_DEPENDS="$DEB_DEPENDS, $2"; shift 2 ;;
 		-h|--help) usage ;;
 		*) die "unknown option: $1" ;;
 	esac
@@ -214,8 +221,13 @@ cat >"$STAGE/postinst" <<EOF
 #!/bin/sh
 set -e
 DKMS_VERSION='$DEB_VERSION'
+MISSING_HEADERS=''
 dkms_install() {
 	command -v dkms >/dev/null 2>&1 || return 0
+	if [ ! -e "/lib/modules/\$2/build" ]; then
+		MISSING_HEADERS="\$MISSING_HEADERS linux-headers-\$2"
+		return 0
+	fi
 	echo "amdgpu-powerfix: building \$1 for kernel \$2 (several minutes)..."
 	dkms add -m "\$1" -v "\$DKMS_VERSION" >/dev/null 2>&1 || true
 	if ! dkms build -m "\$1" -v "\$DKMS_VERSION" -k "\$2"; then
@@ -230,6 +242,11 @@ for kv in \$(ls /lib/modules/ 2>/dev/null); do
 	case "\$kv" in
 $CASES	esac
 done
+if [ -n "\$MISSING_HEADERS" ]; then
+	echo "WARNING: amdgpu-powerfix: the running kernel needs its exact headers package," >&2
+	echo "         which the linux-headers-generic metapackage does not pin:" >&2
+	echo "    sudo apt install\$MISSING_HEADERS && sudo dkms autoinstall" >&2
+fi
 if command -v update-initramfs >/dev/null 2>&1; then
 	update-initramfs -u -k all || true
 fi
@@ -264,7 +281,7 @@ Version: $DEB_VERSION
 Section: kernel
 Priority: optional
 Architecture: all
-Depends: dkms (>= 2.1), make, gcc
+Depends: $DEB_DEPENDS
 Maintainer: $MAINTAINER
 Description: Patched amdgpu driver (power-cap floor override) via DKMS
  Rebuilds the amdgpu DRM driver from vendored kernel sources with the
