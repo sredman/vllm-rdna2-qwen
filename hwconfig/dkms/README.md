@@ -85,9 +85,9 @@ reports `power1_cap_min=100000000` with `power1_cap` writable down to
   to load with `Unknown symbol drm_exec...` (cloud images ship the GA
   kernel without it; it carries `drm_exec`/`gpu_sched`/`drm_buddy`).
   It is a package dependency.
-- `linux-firmware` is needed for `sienna_cichlid_*.bin`; it is
-  essentially always present on a real desktop/server install, but a
-  minimal cloud image may need `apt install linux-firmware`.
+- `linux-firmware` carries the `sienna_cichlid_*.bin` microcode; without it GPU init fails
+  with `Direct firmware load ... failed with error -2` (looks like a VBIOS problem but isn't —
+  the VBIOS fetch succeeds). Minimal cloud images may omit it; it is a package dependency.
 - The `linux-headers-generic` metapackage pins the *latest* headers; if
   the running kernel is older, postinst prints the exact
   `apt install linux-headers-<version> && dkms autoinstall` command to

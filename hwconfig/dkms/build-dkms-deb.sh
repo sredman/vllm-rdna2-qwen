@@ -38,7 +38,7 @@ PATCH_FILE="$SCRIPT_DIR/../kernel-patches/amdgpu-powercap-min-100W-v620+navi22.p
 EXTRA_PATCHES=()
 OUTDIR='.'
 MAINTAINER='local admin <root@localhost>'
-DEB_DEPENDS='dkms (>= 2.1), make, gcc, linux-headers-generic, linux-modules-extra-generic'
+DEB_DEPENDS='dkms (>= 2.1), make, gcc, linux-headers-generic, linux-modules-extra-generic, linux-firmware'
 SRCS=(); LABELS=(); ABIS=()
 
 die() { echo "error: $*" >&2; exit 1; }
