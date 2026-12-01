@@ -18,8 +18,9 @@ run at factory defaults until something sets them.
 
 The V620's firmware ships an OverDrive table, but all its capability flags are zeroed, so the driver never
 exposes `pp_od_clk_voltage` for editing. The patch sets the four capabilities the table actually supports:
-GFX clock limits, GFX clock curve, memory clock limits and power limit. It is gated on PCI device ID
-`0x73a1` (V620) only.
+GFX clock limits, GFX clock curve, memory clock limits and power limit. It is gated on PCI device IDs
+`0x73a1` (V620, verified) and `0x73a3` (W6800, same workstation-SKU behaviour assumed; enabling already-set
+caps is a no-op if a given board ships them enabled).
 
 Result: `/sys/bus/pci/devices/<card>/pp_od_clk_voltage` becomes writable, so you can set a clock ceiling
 (`s 1 <MHz>`) and a core-voltage offset (`vo <mV>`). The driver also needs OverDrive enabled in its feature
@@ -33,7 +34,8 @@ adds a small table of PCI-ID matches and lowers the minimum for matching devices
 
 | Match | New floor |
 |---|---|
-| `1002:73a1`, any subsystem: Radeon PRO V620 / Radeon PRO W6800 (shared Navi 21 XT device ID) | 100 W |
+| `1002:73a1`, any subsystem: Radeon PRO V620 | 100 W |
+| `1002:73a3`, any subsystem: Radeon PRO W6800 | 100 W |
 | `1002:73df`, any subsystem: Navi 22 (RX 6700 / 6700 XT / 6750 XT) | 100 W |
 
 The kernel logs `powerfix: allowing PPT limit down to 100 W on <device>` for each matched card. The maximum

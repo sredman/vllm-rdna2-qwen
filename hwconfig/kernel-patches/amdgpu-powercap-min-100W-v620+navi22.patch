@@ -1,6 +1,6 @@
 --- a/drivers/gpu/drm/amd/pm/swsmu/smu11/sienna_cichlid_ppt.c
 +++ b/drivers/gpu/drm/amd/pm/swsmu/smu11/sienna_cichlid_ppt.c
-@@ -636,6 +636,49 @@
+@@ -636,6 +636,52 @@
  	return od_table->cap[cap];
  }
  
@@ -17,8 +17,11 @@
 + * around a given ASIC.
 + */
 +static const struct pci_device_id sienna_cichlid_min_powercap_overrides[] = {
-+	/* Radeon PRO V620 / Radeon PRO W6800, any board (default 250 W) */
++	/* Radeon PRO V620 (default 250 W) */
 +	{ PCI_DEVICE_SUB(0x1002, 0x73a1, PCI_ANY_ID, PCI_ANY_ID),
++	  .driver_data = 100 },
++	/* Radeon PRO W6800 (default 250 W) */
++	{ PCI_DEVICE_SUB(0x1002, 0x73a3, PCI_ANY_ID, PCI_ANY_ID),
 +	  .driver_data = 100 },
 +	/* Navi 22: RX 6700 / 6700 XT / 6750 XT, any board (default 186 W) */
 +	{ PCI_DEVICE_SUB(0x1002, 0x73df, PCI_ANY_ID, PCI_ANY_ID),
@@ -50,7 +53,7 @@
  static int sienna_cichlid_get_power_limit(struct smu_context *smu,
  					  uint32_t *current_power_limit,
  					  uint32_t *default_power_limit,
-@@ -682,6 +725,8 @@
+@@ -682,6 +728,8 @@
  	if (min_power_limit) {
  		*min_power_limit = power_limit * (100 - od_percent_lower);
  		*min_power_limit /= 100;

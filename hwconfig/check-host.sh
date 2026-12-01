@@ -69,16 +69,16 @@ for d in /sys/bus/pci/drivers/amdgpu/0000:*; do
   h=$(ls -d "$d"/hwmon/hwmon* 2>/dev/null | head -1)
   cap=$(( $(cat "$h/power1_cap" 2>/dev/null || echo 0) / 1000000 ))
   capmin=$(( $(cat "$h/power1_cap_min" 2>/dev/null || echo 0) / 1000000 ))
-  if [ "$id" = "1002:73A1" ] || [ "$id" = "1002:73a1" ]; then
+  if [ "$id" = "1002:73A1" ] || [ "$id" = "1002:73a1" ] || [ "$id" = "1002:73A3" ] || [ "$id" = "1002:73a3" ]; then
     n_v620=$((n_v620 + 1))
     od="$d/pp_od_clk_voltage"
-    if [ ! -r "$od" ]; then fail "$bdf V620: no pp_od_clk_voltage (OverDrive patch or ppfeaturemask missing)"; continue; fi
+    if [ ! -r "$od" ]; then fail "$bdf V620/W6800: no pp_od_clk_voltage (OverDrive patch or ppfeaturemask missing)"; continue; fi
     sclk=$(awk '/^OD_SCLK/{f=1;next} f&&/^ *1:/{gsub(/[^0-9]/,"",$2); print $2; exit}' "$od")
     voff=$(awk '/^OD_VDDGFX_OFFSET/{getline; gsub(/[^0-9-]/,""); print; exit}' "$od")
-    msg="$bdf V620: cap ${cap} W, clock ceiling ${sclk} MHz, voltage offset ${voff} mV"
+    msg="$bdf $id: cap ${cap} W, clock ceiling ${sclk} MHz, voltage offset ${voff} mV"
     if [ "$cap" = "${T_POWER:-x}" ] && [ "$sclk" = "${T_SCLK:-x}" ] && [ "$voff" = "${T_VOFF:-x}" ]; then ok "$msg"
     else fail "$msg -- not the cardinit targets (run cardinit)"; fi
-    [ "$capmin" -le 100 ] 2>/dev/null || warn "$bdf V620: minimum cap ${capmin} W (100 W-floor patch not loaded?)"
+    [ "$capmin" -le 100 ] 2>/dev/null || warn "$bdf $id: minimum cap ${capmin} W (100 W-floor patch not loaded?)"
   else
     msg="$bdf $id: cap ${cap} W"
     if [ -n "$T_OTHER" ] && [ "$cap" != "$T_OTHER" ]; then fail "$msg -- cardinit target ${T_OTHER} W (run cardinit)"; else ok "$msg"; fi

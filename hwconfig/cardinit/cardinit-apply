@@ -5,15 +5,16 @@
 #   sudo install -o root -g root -m 0755 cardinit-apply /usr/local/sbin/cardinit-apply
 #
 # Usage: cardinit-apply [--v620-power W] [--other-power W] [--v620-sclk MHz] [--v620-voffset mV]
-#   --v620-power W     power cap for every Radeon PRO V620 (PCI ID 1002:73a1)
+#   --v620-power W     power cap for every Radeon PRO V620/W6800 (PCI IDs 1002:73a1, 1002:73a3)
 #   --other-power W    power cap for every other AMD GPU (e.g. the RX 6700 XT display card)
-#   --v620-sclk MHz    V620 OverDrive clock ceiling (OD_SCLK level 1), within the card's OD_RANGE
-#   --v620-voffset mV  V620 core-voltage offset; only 0 or negative (undervolt), down to -150
+#   --v620-sclk MHz    V620/W6800 OverDrive clock ceiling (OD_SCLK level 1), within the card's OD_RANGE
+#   --v620-voffset mV  V620/W6800 core-voltage offset; only 0 or negative (undervolt), down to -150
 # Any option left out is not touched. GPUs are found by vendor/device ID on every run, never by PCI address or
 # card index, so cards may move slots or renumber freely. Nothing persists across a reboot -- run after every boot.
 set -u
 
 V620_ID=0x73a1
+W6800_ID=0x73a3
 V620_POWER=""; OTHER_POWER=""; V620_SCLK=""; V620_VOFF=""
 
 die() { echo "cardinit-apply: $*" >&2; exit 2; }
@@ -47,15 +48,18 @@ for dev in /sys/bus/pci/devices/*; do
   bdf=$(basename "$dev"); id=$(cat "$dev/device")
   hw=$(ls -d "$dev"/hwmon/hwmon* 2>/dev/null | head -1)
   if [ -z "$hw" ]; then echo "$bdf ($id): no hwmon -- driver not bound or card lost; skipped"; rc=1; continue; fi
-  if [ "$id" = "$V620_ID" ]; then kind=V620; cap=$V620_POWER; nv620=$((nv620 + 1)); else kind=other; cap=$OTHER_POWER; nother=$((nother + 1)); fi
+  if [ "$id" = "$V620_ID" ] || [ "$id" = "$W6800_ID" ]; then
+    [ "$id" = "$V620_ID" ] && kind=V620 || kind=W6800
+    cap=$V620_POWER; nv620=$((nv620 + 1))
+  else kind=other; cap=$OTHER_POWER; nother=$((nother + 1)); fi
 
   # --- power cap (sysfs takes microwatts) -----------------------------------------------------------
   if [ -n "$cap" ] && ! echo $((cap * 1000000)) > "$hw/power1_cap" 2>/dev/null; then
     echo "$bdf: power cap $cap W rejected (card allows $(( $(cat "$hw/power1_cap_min")/1000000 ))-$(( $(cat "$hw/power1_cap_max")/1000000 )) W)"; rc=1
   fi
 
-  # --- V620: clock ceiling and voltage offset via the OverDrive table ---------------------------------
-  if [ "$kind" = V620 ] && { [ -n "$V620_SCLK" ] || [ -n "$V620_VOFF" ]; }; then
+  # --- V620/W6800: clock ceiling and voltage offset via the OverDrive table -----------------------------
+  if { [ "$kind" = V620 ] || [ "$kind" = W6800 ]; } && { [ -n "$V620_SCLK" ] || [ -n "$V620_VOFF" ]; }; then
     apply() {
       { [ -z "$V620_SCLK" ] || od "$dev" "s 1 $V620_SCLK"; } &&
       { [ -z "$V620_VOFF" ] || od "$dev" "vo $V620_VOFF"; } && od "$dev" "c"
@@ -72,7 +76,7 @@ for dev in /sys/bus/pci/devices/*; do
   now=$(( $(cat "$hw/power1_cap")/1000000 ))
   line="$bdf $kind ($id): cap ${now} W, perf level $(cat "$dev/power_dpm_force_performance_level")"
   [ -z "$cap" ] || [ "$now" = "$cap" ] || { line="$line [cap NOT $cap W]"; rc=1; }
-  if [ "$kind" = V620 ]; then
+  if [ "$kind" = V620 ] || [ "$kind" = W6800 ]; then
     odtxt=$(tr -d '\0' < "$dev/pp_od_clk_voltage")   # sysfs buffer is NUL-padded
     smax=$(printf '%s\n' "$odtxt" | grep -A2 '^OD_SCLK' | tail -1 | awk '{print $2}' | tr -dc '0-9')
     voff=$(printf '%s\n' "$odtxt" | grep -A1 '^OD_VDDGFX_OFFSET' | tail -1 | tr -dc '0-9-')
@@ -83,6 +87,6 @@ for dev in /sys/bus/pci/devices/*; do
   echo "$line"
 done
 
-echo "found $nv620 V620(s), $nother other AMD GPU(s)"
-[ "$nv620" -gt 0 ] || { echo "WARNING: no V620 found"; rc=1; }
+echo "found $nv620 V620/W6800 GPU(s), $nother other AMD GPU(s)"
+[ "$nv620" -gt 0 ] || { echo "WARNING: no V620/W6800 found"; rc=1; }
 exit $rc

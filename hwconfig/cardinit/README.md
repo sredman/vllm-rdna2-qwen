@@ -35,10 +35,10 @@ Power caps below the V620's factory floor (232 W) also need a patched driver. Bo
 
 ## Finding the cards
 
-Every run scans `/sys/bus/pci/devices` for AMD display-class devices. It picks out V620s by PCI device ID
-`1002:73a1` and treats every other AMD GPU as "other". Nothing depends on PCI addresses or card numbers,
-which change when cards move slots or the boot order changes. The report ends with how many V620s and other
-GPUs it found, and warns if it found no V620.
+Every run scans `/sys/bus/pci/devices` for AMD display-class devices. It picks out Radeon PRO V620s and
+W6800s by PCI device IDs `1002:73a1` and `1002:73a3` and treats every other AMD GPU as "other". Nothing
+depends on PCI addresses or card numbers, which change when cards move slots or the boot order changes. The
+report ends with how many V620/W6800 and other GPUs it found, and warns if it found no V620/W6800.
 
 ## Install
 

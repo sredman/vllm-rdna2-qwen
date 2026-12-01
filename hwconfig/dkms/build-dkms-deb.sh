@@ -300,7 +300,8 @@ Maintainer: $MAINTAINER
 Description: Patched amdgpu driver (power-cap floor override) via DKMS
  Rebuilds the amdgpu DRM driver from vendored kernel sources with the
  power-cap floor override applied (allows PPT limits down to 100 W on
- Radeon PRO V620/W6800 (1002:73a1) and Navi 22 (1002:73df)). The module
+ Radeon PRO V620 (1002:73a1), Radeon PRO W6800 (1002:73a3) and Navi 22
+ (1002:73df)). The module
  installs into /lib/modules/<k>/updates/dkms so it takes precedence over
  the stock amdgpu. Built per kernel series at install time; requires
  Secure Boot disabled or a locally enrolled signing key.
