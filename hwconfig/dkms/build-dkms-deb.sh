@@ -38,7 +38,7 @@ PATCH_FILE="$SCRIPT_DIR/../kernel-patches/amdgpu-powercap-min-100W-v620+navi22.p
 EXTRA_PATCHES=()
 OUTDIR='.'
 MAINTAINER='local admin <root@localhost>'
-DEB_DEPENDS='dkms (>= 2.1), make, gcc, linux-headers-generic, linux-modules-extra-generic, linux-firmware'
+DEB_DEPENDS='dkms (>= 2.1), make, gcc, linux-headers-generic, linux-firmware'
 SRCS=(); LABELS=(); ABIS=()
 
 die() { echo "error: $*" >&2; exit 1; }
@@ -253,6 +253,13 @@ if [ -n "\$MISSING_HEADERS" ]; then
 	echo "WARNING: amdgpu-powerfix: the running kernel needs its exact headers package," >&2
 	echo "         which the linux-headers-generic metapackage does not pin:" >&2
 	echo "    sudo apt install\$MISSING_HEADERS && sudo dkms autoinstall" >&2
+fi
+# Some releases keep drm_exec/gpu_sched/drm_buddy in an extra-modules package whose
+# name/pinning varies per series, so verify the dependency chain instead of Depends:.
+if command -v modprobe >/dev/null 2>&1 && ! modprobe --show-depends amdgpu >/dev/null 2>&1; then
+	echo "WARNING: amdgpu-powerfix: the module dependency chain is incomplete on the running" >&2
+	echo "         kernel; it will fail to load until the extra-modules package is installed:" >&2
+	echo "    sudo apt install linux-modules-extra-\$(uname -r)" >&2
 fi
 if command -v update-initramfs >/dev/null 2>&1; then
 	update-initramfs -u -k all || true

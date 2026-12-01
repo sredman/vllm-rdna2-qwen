@@ -81,10 +81,11 @@ dmesg prints `powerfix: allowing PPT limit down to 100 W`, and hwmon
 reports `power1_cap_min=100000000` with `power1_cap` writable down to
 100 W. Two practical gotchas found while testing, both handled now:
 
-- `linux-modules-extra-<kernel>` must be installed or the module fails
-  to load with `Unknown symbol drm_exec...` (cloud images ship the GA
-  kernel without it; it carries `drm_exec`/`gpu_sched`/`drm_buddy`).
-  It is a package dependency.
+- On some releases `drm_exec`/`gpu_sched`/`drm_buddy` live in a version-pinned
+  `linux-modules-extra-<version>` package; without it the module builds fine but
+  fails to load with `Unknown symbol drm_exec...`. There is no cross-series
+  metapackage for it, so postinst verifies the dependency chain with
+  `modprobe --show-depends amdgpu` and prints the exact install command when broken.
 - `linux-firmware` carries the `sienna_cichlid_*.bin` microcode; without it GPU init fails
   with `Direct firmware load ... failed with error -2` (looks like a VBIOS problem but isn't —
   the VBIOS fetch succeeds). Minimal cloud images may omit it; it is a package dependency.
