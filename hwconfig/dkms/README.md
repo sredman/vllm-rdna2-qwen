@@ -74,14 +74,27 @@ Caveats:
 
 ## Testing
 
-What `build-dkms-deb.sh` was checked against, without a GPU or a matching kernel:
+Verified end-to-end on Ubuntu 24.04 (`6.8.0-151-generic`) and 26.04
+(`7.0.0-44-generic`) VMs with a passed-through Radeon Pro V620
+(Navi 21, `1002:73a1`): clean cold boot, VBIOS fetched from ROM BAR,
+dmesg prints `powerfix: allowing PPT limit down to 100 W`, and hwmon
+reports `power1_cap_min=100000000` with `power1_cap` writable down to
+100 W. Two practical gotchas found while testing, both handled now:
 
-- Patch application into synthetic trees carrying the patch's context bytes (both hunks land).
-- `dpkg -i` → files land in `/usr/src/`; `postinst`/`prerm`/`postrm`/`dpkg -P` all exit 0 on
-  `ubuntu:24.04` with fake `/lib/modules/6.8.0-90-generic`, `6.17.0-5-generic`, `6.11.0-24-generic`
-  present and dkms absent (graceful skip).
-- Series pinning: the generated `BUILD_EXCLUSIVE_KERNEL` regexes and postinst case patterns match
-  the intended series only.
+- `linux-modules-extra-<kernel>` must be installed or the module fails
+  to load with `Unknown symbol drm_exec...` (cloud images ship the GA
+  kernel without it; it carries `drm_exec`/`gpu_sched`/`drm_buddy`).
+  It is a package dependency.
+- `linux-firmware` is needed for `sienna_cichlid_*.bin`; it is
+  essentially always present on a real desktop/server install, but a
+  minimal cloud image may need `apt install linux-firmware`.
+- The `linux-headers-generic` metapackage pins the *latest* headers; if
+  the running kernel is older, postinst prints the exact
+  `apt install linux-headers-<version> && dkms autoinstall` command to
+  run. (Use `-d` at build time to add HWE header packages when
+  targeting HWE kernels.)
 
-Still needs the planned VM: an actual `dkms build` against real `linux-headers`, booting, loading the
-module on a real W6800/V620, and `postcheck.sh`-style verification.
+Earlier synthetic checks (containers, fake kernel dirs): patch hunks
+land on trees carrying the correct context bytes; maintainer scripts
+exit 0 with dkms absent; series pinning regexes match only their
+series.
