@@ -39,7 +39,7 @@ EXTRA_PATCHES=()
 OUTDIR='.'
 MAINTAINER='local admin <root@localhost>'
 DEB_DEPENDS='dkms (>= 2.1), make, gcc, linux-headers-generic, linux-firmware'
-SRCS=(); LABELS=(); ABIS=()
+SRCS=(); LABELS=(); ABIS=(); SRC_PATCH=()
 
 die() { echo "error: $*" >&2; exit 1; }
 
@@ -54,8 +54,11 @@ Usage: $0 -s <kernel-src> [-l <label>] [-a <abi>] ... [options]
   -a, --abi PATTERN      Kernel version prefix for the most recent --source,
                          e.g. '6.8.0' matches 'uname -r' 6.8.0-90-generic.
                          Default: derived from debian changelog or Makefile.
-  -p, --patch FILE       Override patch (default: the repo powercap patch).
-  -e, --extra-patch FILE Apply an additional patch too. Repeatable.
+  -p, --patch FILE       Patch file applied to the most recent --source tree
+                         (default: the repo powercap patch, used by any source
+                         without an explicit -p).
+  -e, --extra-patch FILE Apply an additional patch too. Applied to every
+                         sourced tree. Repeatable.
   -v, --version VER      Package version (default: 1.0~<YYYYMMDD>).
   -o, --outdir DIR       Output directory (default: .).
   -m, --maintainer STR   Maintainer for the control file.
@@ -76,7 +79,7 @@ while [ $# -gt 0 ]; do
 	case "$1" in
 		-s|--source)
 			[ $# -ge 2 ] || usage
-			SRCS+=("$2"); LABELS+=(''); ABIS+=('')
+			SRCS+=("$2"); LABELS+=(''); ABIS+=(''); SRC_PATCH+=('')
 			last=$(( ${#SRCS[@]} - 1 )); shift 2 ;;
 		-l|--label)
 			[ $last -ge 0 ] || die "-l must follow -s"
@@ -85,7 +88,10 @@ while [ $# -gt 0 ]; do
 			[ $last -ge 0 ] || die "-a must follow -s"
 			ABIS[$last]="$2"; shift 2 ;;
 		-p|--patch)
-			[ $# -ge 2 ] || usage; PATCH_FILE="$2"; shift 2 ;;
+			[ $# -ge 2 ] || usage
+			[ $last -ge 0 ] || die "-p must follow -s"
+			SRC_PATCH[$last]="$2"      # per-source override; unset => use global default below
+			shift 2 ;;
 		-e|--extra-patch)
 			[ $# -ge 2 ] || usage; EXTRA_PATCHES+=("$2"); shift 2 ;;
 		-v|--version)
@@ -193,8 +199,10 @@ for i in "${!SRCS[@]}"; do
 	mkdir -p "$pkgdir/a/b/drivers/gpu/drm"
 	ln -snf ../../../../../drivers/gpu/drm/amd "$pkgdir/a/b/drivers/gpu/drm/amd"
 
-	( cd "$pkgdir" && patch -p1 --no-backup-if-mismatch <"$PATCH_FILE" ) \
-		|| die "powercap patch does not apply to $src ($dkms_pkg): this tree must match the target kernel series closely enough. Fix up the hunks against this tree and pass it with -p."
+	pf="${SRC_PATCH[i]:-$PATCH_FILE}"
+	[ -f "$pf" ] || die "patch not found: $pf"
+	( cd "$pkgdir" && patch -p1 --no-backup-if-mismatch <"$pf" ) \
+		|| die "patch $pf does not apply to $src ($dkms_pkg): this tree must match the target kernel series closely enough. Fix up the hunks against this tree and pass a suitable -p."
 	for p in ${EXTRA_PATCHES[@]+"${EXTRA_PATCHES[@]}"}; do
 		( cd "$pkgdir" && patch -p1 --no-backup-if-mismatch <"$p" ) \
 			|| die "extra patch $p does not apply to $src ($dkms_pkg)"
@@ -209,8 +217,8 @@ PACKAGE_NAME='$dkms_pkg'
 PACKAGE_VERSION='$DEB_VERSION'
 AUTOINSTALL='yes'
 BUILD_EXCLUSIVE_KERNEL='^${abi_re}[-.]'
-MAKE[0]='make -C /lib/modules/\${kernelver}/build M=\${dkms_tree}/\${PACKAGE_NAME}/\${PACKAGE_VERSION}/build/drivers/gpu/drm/amd/amdgpu modules KCFLAGS=-I\${dkms_tree}/\${PACKAGE_NAME}/\${PACKAGE_VERSION}/build/a/b'
-CLEAN='make -C /lib/modules/\${kernelver}/build M=\${dkms_tree}/\${PACKAGE_NAME}/\${PACKAGE_VERSION}/build/drivers/gpu/drm/amd/amdgpu clean'
+	MAKE[0]='make -C /lib/modules/\${kernelver}/build M=\${dkms_tree}/\${PACKAGE_NAME}/\${PACKAGE_VERSION}/build/drivers/gpu/drm/amd/amdgpu modules KCFLAGS=-I\${dkms_tree}/\${PACKAGE_NAME}/\${PACKAGE_VERSION}/build/a/b'
+	CLEAN='make -C /lib/modules/\${kernelver}/build M=\${dkms_tree}/\${PACKAGE_NAME}/\${PACKAGE_VERSION}/build/drivers/gpu/drm/amd/amdgpu clean'
 BUILT_MODULE_NAME[0]='amdgpu'
 BUILT_MODULE_LOCATION[0]='drivers/gpu/drm/amd/amdgpu/'
 DEST_MODULE_LOCATION[0]='/updates/dkms'
@@ -229,6 +237,21 @@ cat >"$STAGE/postinst" <<EOF
 set -e
 DKMS_VERSION='$DEB_VERSION'
 MISSING_HEADERS=''
+# Drop DKMS registrations left behind by older package versions (e.g. after
+# upgrading this deb) so only the shipped version is ever built/loaded.
+dkms_purge_stale() {
+	command -v dkms >/dev/null 2>&1 || return 0
+	for mod in ${DKMS_PKGS[*]}; do
+		dkms status -m "\$mod" 2>/dev/null | cut -d/ -f2 | cut -d, -f1 | \
+		while read -r v; do
+			[ -n "\$v" ] || continue
+			[ "\$v" = "\$DKMS_VERSION" ] && continue
+			echo "amdgpu-powerfix: removing stale DKMS version \$v of \$mod"
+			dkms remove -m "\$mod" -v "\$v" --all >/dev/null 2>&1 || true
+		done
+	done
+}
+dkms_purge_stale
 dkms_install() {
 	command -v dkms >/dev/null 2>&1 || return 0
 	if [ ! -e "/lib/modules/\$2/build" ]; then
@@ -245,15 +268,29 @@ dkms_install() {
 	dkms install -m "\$1" -v "\$DKMS_VERSION" -k "\$2" \\
 		|| echo "WARNING: amdgpu-powerfix: dkms install failed for \$1 on \$2" >&2
 }
-for kv in \$(ls /lib/modules/ 2>/dev/null); do
+for kv in \$(ls /lib/modules/ 2>/dev/null | sort); do
 	case "\$kv" in
-$CASES	esac
+$CASES
+	*)
+		echo "amdgpu-powerfix: none of the packaged DKMS modules target kernel '\$kv' - left untouched."
+		;;
+	esac
 done
 if [ -n "\$MISSING_HEADERS" ]; then
 	echo "WARNING: amdgpu-powerfix: the running kernel needs its exact headers package," >&2
 	echo "         which the linux-headers-generic metapackage does not pin:" >&2
 	echo "    sudo apt install\$MISSING_HEADERS && sudo dkms autoinstall" >&2
 fi
+# Drop source trees left behind by older package versions (dpkg orphans
+# them on upgrade; they can hold hundreds of MB of stale build output).
+for d in /usr/src/amdgpu-powerfix-*; do
+	[ -d "\$d" ] || continue
+	case "\$d" in
+		*-"$DEB_VERSION") ;;
+		*) echo "amdgpu-powerfix: removing leftover source tree \$d"
+		   rm -rf "\$d" ;;
+	esac
+done
 # Some releases keep drm_exec/gpu_sched/drm_buddy in an extra-modules package whose
 # name/pinning varies per series, so verify the dependency chain instead of Depends:.
 if command -v modprobe >/dev/null 2>&1 && ! modprobe --show-depends amdgpu >/dev/null 2>&1; then
