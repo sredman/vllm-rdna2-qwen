@@ -1,0 +1,34 @@
+#!/bin/bash
+# cardinit-boot -- boot-time entry point for amdgpu-cardinit.service.
+# Reads /etc/cardinit/cardinit.conf (root-owned, survives package upgrades) and hands the
+# values to the validated root helper /usr/local/sbin/cardinit-apply.
+# On machines without an AMD display adapter it succeeds quietly instead of failing the unit.
+set -u
+
+CONF=${CARDINIT_CONF:-/etc/cardinit/cardinit.conf}
+HELPER=${CARDINIT_HELPER:-/usr/local/sbin/cardinit-apply}
+
+# Gate: is there any AMD display-class device on the bus at all?
+found=0
+for d in /sys/bus/pci/devices/*; do
+	[ "$(cat "$d/vendor" 2>/dev/null)" = "0x1002" ] || continue
+	case "$(cat "$d/class" 2>/dev/null)" in 0x0300*|0x0380*) found=1 ;; esac
+done
+if [ "$found" != 1 ]; then
+	echo "cardinit-boot: no AMD GPU present; nothing to do"
+	exit 0
+fi
+
+# KEY=value lines; inline "#" comments and surrounding whitespace are stripped.
+# An empty value means "leave that setting untouched" (helper semantics).
+get() {
+	sed -n "s/^$1=//p" "$CONF" 2>/dev/null | tail -1 | cut -d'#' -f1 | tr -d '[:space:]'
+}
+
+args=()
+v=$(get V620_POWER);   [ -n "$v" ] && args+=(--v620-power "$v")
+v=$(get OTHER_POWER);  [ -n "$v" ] && args+=(--other-power "$v")
+v=$(get V620_SCLK);    [ -n "$v" ] && args+=(--v620-sclk "$v")
+v=$(get V620_VOFFSET); [ -n "$v" ] && args+=(--v620-voffset "$v")
+
+exec "$HELPER" ${args[@]+"${args[@]}"}

@@ -64,6 +64,36 @@ helper validates every value (integers only, bounded ranges, undervolt-only offs
 refused). **Keep the helper root-owned in a root-owned directory.** If sudo pointed at a file your user can
 edit, anything running as your user could rewrite it and gain root.
 
+## Automatic application at boot (recommended for servers)
+
+A small `.deb` packages the helper plus a systemd oneshot service, so the settings are
+re-applied automatically after every boot — no manual run, no sudoers rule needed:
+
+```bash
+./build-cardinit-deb.sh -o /tmp          # builds amdgpu-cardinit_1.0~<date>_all.deb
+sudo apt install /tmp/amdgpu-cardinit_*_all.deb
+```
+
+It installs:
+
+| File | Role |
+|---|---|
+| `/usr/local/sbin/cardinit-apply` | the validating/aplying helper (unchanged) |
+| `/usr/local/sbin/cardinit-boot` | reads the conf, exits quietly when no AMD GPU is present |
+| `/etc/cardinit/cardinit.conf` | **the values** — a dpkg conffile, so your edits survive upgrades |
+| `/lib/systemd/system/amdgpu-cardinit.service` | oneshot unit, enabled at `multi-user.target` |
+
+postinst enables the unit and applies the settings once immediately. Afterwards:
+
+```bash
+systemctl status amdgpu-cardinit        # last result
+journalctl -u amdgpu-cardinit -b        # what was applied / rejected
+sudo systemctl start amdgpu-cardinit    # re-apply on demand
+```
+
+The manual `cardinit` user script above still works if you prefer holding the values
+yourself; the two are independent (the service reads `/etc/cardinit/cardinit.conf`).
+
 ## Use
 
 ```bash

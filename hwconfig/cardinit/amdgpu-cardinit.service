@@ -1,0 +1,16 @@
+[Unit]
+Description=Apply AMD GPU power caps, clock ceiling and undervolt (cardinit)
+Documentation=file:///usr/share/doc/amdgpu-cardinit/README.md
+After=systemd-modules-load.service
+
+[Service]
+Type=oneshot
+# The settings live in sysfs and vanish on reboot/driver reload.  Give udev and
+# amdgpu a moment to bind when this unit races the driver load (max ~30 s), then
+# apply whatever /etc/cardinit/cardinit.conf asks for.  Machines without an AMD
+# display adapter exit quietly (handled by cardinit-boot).
+ExecStartPre=/bin/sh -c 'grep -sq 0x1002 /sys/bus/pci/devices/*/vendor 2>/dev/null || exit 0; i=0; while [ $i -lt 60 ] && ! ls /sys/bus/pci/drivers/amdgpu/ 2>/dev/null | grep -qE "^0000:"; do sleep 0.5; i=$((i+1)); done'
+ExecStart=/usr/local/sbin/cardinit-boot
+
+[Install]
+WantedBy=multi-user.target
