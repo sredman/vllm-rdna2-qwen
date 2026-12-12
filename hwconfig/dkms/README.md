@@ -28,25 +28,46 @@ cd noble && git sparse-checkout set drivers/gpu/drm include
 git checkout Ubuntu-6.8.0-90.91        # match the target kernel
 ```
 
-Use the matching repo per release (`noble`, the 26.04 release repo, and their `hwe-*` variants).
-If `apt-cache show linux-image-<ver> | grep md5sum` style provenance matters to you, `apt-get source`
-the exact upload instead.
+Use the matching repo per release (`noble`, `resolute` for 26.04, and their `hwe-*` variants). List
+the available uploads with
+`git ls-remote --tags <repo> | grep -oE 'Ubuntu-<abi>-[0-9]+\.[0-9]+$' | sort -V`; there is not a tag
+for every published upload, so pick the newest tag that is not newer than the kernel you run. Extract
+just what is vendored:
+
+```bash
+git init -q /tmp/k && git -C /tmp/k remote add origin https://git.launchpad.net/~ubuntu-kernel/ubuntu/+source/linux/+git/resolute
+git -C /tmp/k fetch --depth 1 origin refs/tags/Ubuntu-7.0.0-51.51:refs/tags/t
+mkdir -p vendor/kernel-src/resolute-7.0.0 && git -C /tmp/k archive t drivers/gpu/drm | tar -x -C vendor/kernel-src/resolute-7.0.0
+```
+
+Working copies live in `vendor/kernel-src/<release>-<abi>/` (gitignored, several hundred MB each,
+regenerable at any time). Current pair: `noble-6.8.0` at `Ubuntu-6.8.0-163.163`, `resolute-7.0.0` at
+`Ubuntu-7.0.0-51.51`.
 
 ## Building the deb
 
+Combined patches (powercap floor + OverDrive caps) are generated per series rather than maintained by
+hand, because the canonical hunks no longer apply verbatim to drifted series:
+
 ```bash
+python3 gen-combined-patches.py ../../vendor/kernel-src/noble-6.8.0 ../../vendor/kernel-src/resolute-7.0.0
 ./build-dkms-deb.sh \
-  -s ~/src/kernel-noble-hwe -l hwe-2404 -a 6.8.0 \
-  -s ~/src/kernel-2604      -l ga-2604  -a 6.17.0
-# -> amdgpu-powerfix-w6800_<version>_all.deb
+  -s ../../vendor/kernel-src/noble-6.8.0    -l hwe-2404 -a 6.8.0 -p ../../vendor/kernel-src/noble-6.8.0.combined.patch \
+  -s ../../vendor/kernel-src/resolute-7.0.0 -l ga-2604  -a 7.0.0 -p ../../vendor/kernel-src/resolute-7.0.0.combined.patch \
+  -v "1.0~$(date +%Y%m%d)" -o ../../dist/debs
+# -> dist/debs/amdgpu-powerfix-w6800_<version>_all.deb
 ```
+
+The generator asserts every insertion point is unique, checks brace balance, and dry-run verifies the
+patch against a pristine copy, so upstream drift fails loudly instead of shipping a broken deb.
 
 - `-a` (the kernel version prefix `uname -r` starts with) is derived from the tree's debian changelog
   or `Makefile` when omitted; pass it explicitly if unsure.
 - The build **fails loudly** if the patch does not apply cleanly to a tree. Fix the hunks against
   that tree and pass the updated patch with `-p`; do not paper over rejects with fuzz.
-- Apply the V620 OverDrive patch too with `-e ../kernel-patches/v620-enable-overdrive-caps.patch`
-  if needed (not required on the W6800: its firmware enables OverDrive itself).
+- The generated combined patches already flip the OverDrive capability flags for both the V620 and the
+  W6800 (both ship them zeroed despite a populated table), so `-e` is not needed. To layer an extra
+  patch on top, repeat `-e <file>`; it applies to every series.
 
 ## Installing on the target
 
