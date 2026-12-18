@@ -4,7 +4,7 @@
 #
 # The deb vendors a complete drivers/gpu/drm source tree per target kernel
 # series, applies the power-cap floor override patch
-# (../kernel-patches/amdgpu-powercap-min-100W-v620+navi22.patch by default),
+# (../kernel-patches/amdgpu-powercap-min-20W-v620+w6800+navi22.patch by default),
 # and installs it under /usr/src/<dkms-package>/ for DKMS to build against
 # the running kernel's headers. DKMS installs the result into
 # /lib/modules/<k>/updates/dkms/, which modprobe prefers over the stock
@@ -34,7 +34,7 @@ SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
 DEB_NAME='amdgpu-powerfix-w6800'
 DKMS_PREFIX='amdgpu-powerfix'          # DKMS packages: <prefix>-<label>
 DEB_VERSION=''
-PATCH_FILE="$SCRIPT_DIR/../kernel-patches/amdgpu-powercap-min-100W-v620+navi22.patch"
+PATCH_FILE="$SCRIPT_DIR/../kernel-patches/amdgpu-powercap-min-20W-v620+w6800+navi22.patch"
 EXTRA_PATCHES=()
 OUTDIR='.'
 MAINTAINER='local admin <root@localhost>'
@@ -339,11 +339,12 @@ Priority: optional
 Architecture: all
 Depends: $DEB_DEPENDS
 Maintainer: $MAINTAINER
-Description: Patched amdgpu driver (power-cap floor override) via DKMS
+Description: Patched amdgpu driver (power-cap floor, W6800 SE0) via DKMS
  Rebuilds the amdgpu DRM driver from vendored kernel sources with the
- power-cap floor override applied (allows PPT limits down to 100 W on
+ power-cap floor override applied (allows PPT limits down to 20 W on
  Radeon PRO V620 (1002:73a1), Radeon PRO W6800 (1002:73a3) and Navi 22
- (1002:73df)). The module
+ (1002:73df)) plus the W6800 SE0-enable fix (un-harvests the shader
+ engine the VBIOS wrongly marks as disabled). The module
  installs into /lib/modules/<k>/updates/dkms so it takes precedence over
  the stock amdgpu. Built per kernel series at install time; requires
  Secure Boot disabled or a locally enrolled signing key.

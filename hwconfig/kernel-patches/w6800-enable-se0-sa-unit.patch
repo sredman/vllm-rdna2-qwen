@@ -1,0 +1,32 @@
+--- a/drivers/gpu/drm/amd/amdgpu/gfxhub_v2_1.c
++++ b/drivers/gpu/drm/amd/amdgpu/gfxhub_v2_1.c
+@@ -557,6 +557,13 @@
+ 		efuse_setting >>= CC_GC_SA_UNIT_DISABLE__SA_DISABLE__SHIFT;
+ 
+ 		/* Get SA disabled bitmap from VBIOS setting */
++		/*
++		 * W6800 (1002:73a3): the VBIOS marks SE0's shader arrays as
++		 * disabled, yet power and clocks are delivered to SE0. Clear the
++		 * disable bits before the read below so they are not harvested.
++		 */
++		if (adev->pdev->device == 0x73a3)
++			WREG32_SOC15(GC, 0, mmGC_USER_SA_UNIT_DISABLE, 0);
+ 		vbios_setting = RREG32_SOC15(GC, 0, mmGC_USER_SA_UNIT_DISABLE);
+ 		vbios_setting &= GC_USER_SA_UNIT_DISABLE__SA_DISABLE_MASK;
+ 		vbios_setting >>= GC_USER_SA_UNIT_DISABLE__SA_DISABLE__SHIFT;
+--- a/drivers/gpu/drm/amd/amdgpu/gfx_v10_0.c
++++ b/drivers/gpu/drm/amd/amdgpu/gfx_v10_0.c
+@@ -9526,6 +9526,13 @@
+ 	efuse_setting &= CC_GC_SA_UNIT_DISABLE__SA_DISABLE_MASK;
+ 	efuse_setting >>= CC_GC_SA_UNIT_DISABLE__SA_DISABLE__SHIFT;
+ 
++	/*
++	 * W6800 (1002:73a3): the VBIOS marks SE0's shader arrays as
++	 * disabled, yet power and clocks are delivered to SE0. Clear the
++	 * disable bits before the read below so they are not harvested.
++	 */
++	if (adev->pdev->device == 0x73a3)
++		WREG32_SOC15(GC, 0, mmGC_USER_SA_UNIT_DISABLE, 0);
+ 	vbios_setting = RREG32_SOC15(GC, 0, mmGC_USER_SA_UNIT_DISABLE);
+ 	vbios_setting &= GC_USER_SA_UNIT_DISABLE__SA_DISABLE_MASK;
+ 	vbios_setting >>= GC_USER_SA_UNIT_DISABLE__SA_DISABLE__SHIFT;

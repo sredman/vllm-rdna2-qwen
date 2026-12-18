@@ -78,7 +78,7 @@ for d in /sys/bus/pci/drivers/amdgpu/0000:*; do
     msg="$bdf $id: cap ${cap} W, clock ceiling ${sclk} MHz, voltage offset ${voff} mV"
     if [ "$cap" = "${T_POWER:-x}" ] && [ "$sclk" = "${T_SCLK:-x}" ] && [ "$voff" = "${T_VOFF:-x}" ]; then ok "$msg"
     else fail "$msg -- not the cardinit targets (run cardinit)"; fi
-    [ "$capmin" -le 100 ] 2>/dev/null || warn "$bdf $id: minimum cap ${capmin} W (100 W-floor patch not loaded?)"
+    [ "$capmin" -le 20 ] 2>/dev/null || warn "$bdf $id: minimum cap ${capmin} W (20 W-floor patch not loaded?)"
   else
     msg="$bdf $id: cap ${cap} W"
     if [ -n "$T_OTHER" ] && [ "$cap" != "$T_OTHER" ]; then fail "$msg -- cardinit target ${T_OTHER} W (run cardinit)"; else ok "$msg"; fi

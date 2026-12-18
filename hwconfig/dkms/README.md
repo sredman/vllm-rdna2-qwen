@@ -1,9 +1,10 @@
-# DKMS package: patched amdgpu with the 100 W power-cap floor
+# DKMS package: patched amdgpu (20 W power-cap floor, W6800 SE0)
 
 [`../kernel-patches/`](../kernel-patches/) patches the kernel *image*, which means building a whole
-Ubuntu kernel. For a single machine that is overkill: `build-dkms-deb.sh` packages the same tweak —
-the power-cap floor override (`amdgpu-powercap-min-100W-v620+navi22.patch`) — as a `.deb` whose
-payload is a **DKMS** module tree. On the target machine DKMS builds just `amdgpu.ko` against the
+Ubuntu kernel. For a single machine that is overkill: `build-dkms-deb.sh` packages the same tweaks —
+the power-cap floor override (`amdgpu-powercap-min-20W-v620+w6800+navi22.patch`) and the W6800 SE0 fix
+(`w6800-enable-se0-sa-unit.patch`) — as a `.deb` whose payload is a **DKMS** module tree. On the target
+machine DKMS builds just `amdgpu.ko` against the
 running kernel's headers and installs it into `/lib/modules/<k>/updates/dkms/`, which modprobe
 prefers over the stock `kernel/drivers/gpu/drm/amd/amdgpu/amdgpu.ko`. The patched driver is therefore
 the default without replacing any kernel package. The stock `.ko` stays on disk untouched: purge the
@@ -47,13 +48,15 @@ regenerable at any time). Current pair: `noble-6.8.0` at `Ubuntu-6.8.0-163.163`,
 ## Building the deb
 
 Combined patches (powercap floor + OverDrive caps) are generated per series rather than maintained by
-hand, because the canonical hunks no longer apply verbatim to drifted series:
+hand, because the canonical hunks no longer apply verbatim to drifted series; the SE0 patch rides along
+via `-e`:
 
 ```bash
 python3 gen-combined-patches.py ../../vendor/kernel-src/noble-6.8.0 ../../vendor/kernel-src/resolute-7.0.0
 ./build-dkms-deb.sh \
   -s ../../vendor/kernel-src/noble-6.8.0    -l hwe-2404 -a 6.8.0 -p ../../vendor/kernel-src/noble-6.8.0.combined.patch \
   -s ../../vendor/kernel-src/resolute-7.0.0 -l ga-2604  -a 7.0.0 -p ../../vendor/kernel-src/resolute-7.0.0.combined.patch \
+  -e ../../hwconfig/kernel-patches/w6800-enable-se0-sa-unit.patch \
   -v "1.0~$(date +%Y%m%d)" -o ../../dist/debs
 # -> dist/debs/amdgpu-powerfix-w6800_<version>_all.deb
 ```
@@ -66,8 +69,9 @@ patch against a pristine copy, so upstream drift fails loudly instead of shippin
 - The build **fails loudly** if the patch does not apply cleanly to a tree. Fix the hunks against
   that tree and pass the updated patch with `-p`; do not paper over rejects with fuzz.
 - The generated combined patches already flip the OverDrive capability flags for both the V620 and the
-  W6800 (both ship them zeroed despite a populated table), so `-e` is not needed. To layer an extra
-  patch on top, repeat `-e <file>`; it applies to every series.
+  W6800 (both ship them zeroed despite a populated table). `-e <file>` layers an additional patch on
+  top, applied to every sourced tree after the combined one — that is how the W6800 SE0 fix gets in;
+  repeat `-e` for more.
 
 ## Installing on the target
 
@@ -77,7 +81,7 @@ sudo dkms status                      # amdgpu-powerfix-...: added/built/install
 sudo update-initramfs -u -k all       # (postinst runs this; rerun if it warned)
 reboot
 sudo dmesg | grep powerfix            # one line per matched card
-cat /sys/bus/pci/devices/<gpu>/hwmon/*/power1_max          # writable down to 100000000
+cat /sys/bus/pci/devices/<gpu>/hwmon/*/power1_max          # writable down to 20000000
 modinfo -F filename amdgpu            # .../updates/dkms/amdgpu.ko
 ```
 
@@ -98,9 +102,9 @@ Caveats:
 Verified end-to-end on Ubuntu 24.04 (`6.8.0-151-generic`) and 26.04
 (`7.0.0-44-generic`) VMs with a passed-through Radeon Pro V620
 (Navi 21, `1002:73a1`): clean cold boot, VBIOS fetched from ROM BAR,
-dmesg prints `powerfix: allowing PPT limit down to 100 W`, and hwmon
-reports `power1_cap_min=100000000` with `power1_cap` writable down to
-100 W. Two practical gotchas found while testing, both handled now:
+dmesg prints `powerfix: allowing PPT limit down to 20 W`, and hwmon
+reports `power1_cap_min=20000000` with `power1_cap` writable down to
+20 W. Two practical gotchas found while testing, both handled now:
 
 - On some releases `drm_exec`/`gpu_sched`/`drm_buddy` live in a version-pinned
   `linux-modules-extra-<version>` package; without it the module builds fine but

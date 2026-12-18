@@ -41,7 +41,7 @@ driver in [`hwconfig/kernel-patches/`](hwconfig/kernel-patches/).
 
 | Setting | Value | Notes |
 |---|---|---|
-| Power cap | **140 W** per card | Down from the 250 W default; needs the 100 W-floor patch. |
+| Power cap | **140 W** per card | Down from the 250 W default; needs the 20 W-floor patch. |
 | Clock ceiling | **2300 MHz** (V620) | Decode draws less power than prefill, so decode runs flat at the ceiling, below the cap. Heavy prefill reaches the cap and runs a little below the ceiling. |
 | Core voltage offset | **−25 mV** (V620) | Undervolt; lowers power at a given clock. Validate model quality after any change. |
 | Performance level | `auto` | Idle clocks, voltage and power stay low (~10 W per card). The ceiling only applies under load. |

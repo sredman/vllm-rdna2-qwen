@@ -86,7 +86,7 @@ One-off manual application, bypassing the conf:
 
 ## Requirements
 
-- Patched amdgpu driver (100 W power-cap floor) for caps below the factory minimum.
+- Patched amdgpu driver (20 W power-cap floor) for caps below the factory minimum.
 - Kernel cmdline `amdgpu.ppfeaturemask=0xfff77fff` for the OverDrive settings.
 - Machines without an AMD display adapter do nothing (the service succeeds quietly).
 DOC
@@ -139,7 +139,7 @@ Description: Boot-time AMD GPU power cap / clock ceiling / undervolt service
  Re-applies the GPU operating point held in /etc/cardinit/cardinit.conf after
  every boot, via the validating root helper cardinit-apply. GPU sysfs settings
  are volatile; this makes the per-boot step automatic. Pairs with the patched
- amdgpu DKMS driver (100 W power-cap floor) and the amdgpu.ppfeaturemask
+ amdgpu DKMS driver (20 W power-cap floor) and the amdgpu.ppfeaturemask
  kernel cmdline option for OverDrive control.
 EOF
 

@@ -9,6 +9,10 @@ for the logical originals):
      as a pci_device_id table + helper function at FILE SCOPE immediately before
      sienna_cichlid_get_power_limit(), called from its min_power_limit arm.
 
+The W6800 SE0-enable fix lives in ../kernel-patches/w6800-enable-se0-sa-unit.patch
+and is layered on separately with build-dkms-deb.sh -e; it is deliberately not
+part of the combined patch.
+
 For a tree matching the canonical patches' context (6.8/noble) the canonical
 patches simply concatenate. For drifted series (7.0.0/resolute) the hunks'
 context no longer matches, so the edits are re-anchored here and the patch is
@@ -58,13 +62,13 @@ PC_BLOCK = """
 static const struct pci_device_id sienna_cichlid_min_powercap_overrides[] = {
 \t/* Radeon PRO V620 (default 250 W) */
 \t{ PCI_DEVICE_SUB(0x1002, 0x73a1, PCI_ANY_ID, PCI_ANY_ID),
-\t  .driver_data = 100 },
+\t  .driver_data = 20 },
 \t/* Radeon PRO W6800 (default 250 W) */
 \t{ PCI_DEVICE_SUB(0x1002, 0x73a3, PCI_ANY_ID, PCI_ANY_ID),
-\t  .driver_data = 100 },
+\t  .driver_data = 20 },
 \t/* Navi 22: RX 6700 / 6700 XT / 6750 XT, any board (default 186 W) */
 \t{ PCI_DEVICE_SUB(0x1002, 0x73df, PCI_ANY_ID, PCI_ANY_ID),
-\t  .driver_data = 100 },
+\t  .driver_data = 20 },
 \t{ }
 };
 

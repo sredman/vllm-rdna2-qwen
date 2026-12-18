@@ -24,7 +24,7 @@ container flag can replace.
 
 | Directory | Contents |
 |---|---|
-| [`kernel-patches/`](kernel-patches/) | Two amdgpu patches: OverDrive for the Radeon PRO V620, and a 100 W minimum power cap for the V620 and Navi 22. How to apply, build and verify. |
+| [`kernel-patches/`](kernel-patches/) | Three amdgpu patches: OverDrive caps for the V620/W6800, a 20 W minimum power-cap floor for those cards plus Navi 22, and an SE0-enable fix for the W6800. How to apply, build and verify. |
 | [`cardinit/`](cardinit/) | Scripts that set the power caps, the V620 clock ceiling and the undervolt after every boot. User-editable values plus a root-owned helper. |
 | [`os/`](os/) | OS settings as files laid out like their target paths (sysctl, systemd drop-ins), with the reasoning and the symptoms of each being missing. |
 | [`check-host.sh`](check-host.sh) | Read-only check of all of the above on a running host. |
